@@ -1,27 +1,73 @@
-from playwright.sync_api import Page, expect
+
+import pytest
+from playwright.sync_api import expect
 
 
-def test_successful_login(page: Page):
-    page.goto("https://www.saucedemo.com/")
+def test_successful_login(login_page):
+    login_page.login("standard_user", "secret_sauce")
 
-    page.locator("#user-name").fill("standard_user")
-    page.locator("#password").fill("secret_sauce")
-
-    page.locator("#login-button").click()
-
-    expect(page).to_have_url(
+    expect(login_page.page).to_have_url(
         "https://www.saucedemo.com/inventory.html"
     )
 
-    expect(page.locator(".title")).to_have_text("Products")
+    expect(login_page.page.locator(".title")).to_have_text("Products")
 
 
-def test_invalid_password(page: Page):
-    page.goto("https://www.saucedemo.com/")
+@pytest.mark.parametrize(
+    "username, password, expected_error",
+    [
+        (
+            "standard_user",
+            "wrong_password",
+            "Epic sadface: Username and password do not match any user in this service"
+        ),
+        (
+            "",
+            "secret_sauce",
+            "Epic sadface: Username is required"
+        ),
+        (
+            "standard_user",
+            "",
+            "Epic sadface: Password is required"
+        ),
+        (
+            "",
+            "",
+            "Epic sadface: Username is required"
+        ),
+        (
+            "locked_out_user",
+            "secret_sauce",
+            "Epic sadface: Sorry, this user has been locked out."
+        ),
+        (
+           "unknown_user",
+           "secret_sauce",
+           "Epic sadface: Username and password do not match any user in this service"
+        ),
+        (
+           "STANDARD_USER",
+           "secret_sauce",
+           "Epic sadface: Username and password do not match any user in this service"
+        ),
 
-    page.locator("#user-name").fill("standard_user")
-    page.locator("#password").fill("wrong_password")
+    ],
+    ids=[
+        "invalid_password",
+        "empty_username",
+        "empty_password",
+        "empty_credentials",
+        "locked_user",
+        "unknown_user",
+        "uppercase_username"
+    ]
+)
+def test_invalid_login(login_page, username, password, expected_error):
+    login_page.login(username, password)
 
-    page.locator("#login-button").click()
+    expect(login_page.error_message).to_be_visible()
 
-    expect(page.locator('[data-test="error"]')).to_be_visible()
+    expect(login_page.error_message).to_have_text(expected_error)
+
+
